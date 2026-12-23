@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from ultralytics.utils import LOGGER
 from ultralytics.utils.checks import check_requirements
 
 from .base import BaseBackend
@@ -42,7 +43,8 @@ class AxeleraBackend(BaseBackend):
         decode = self.metadata.get("decode")
         try:
             model = op.load(str(found), using_postamble=Postamble.from_spec(decode) if decode else None)
-        except ValueError:  # another runtime version can refuse the saved decode, the model then runs its own
+        except ValueError as e:  # another runtime version can refuse the saved decode, the model then runs its own
+            LOGGER.debug(f"Axelera runtime refused the saved decode, the model runs its own: {e}")
             model = op.load(str(found))
         self.model = model.optimized()
 
