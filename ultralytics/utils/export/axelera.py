@@ -95,9 +95,9 @@ def torch2axelera(
                 )
                 # Label the steps the chip cannot run, such as the top-k of an NMS-free head, to run on the host
                 program = torch.export.export(model, images[0], strict=False)
-                labelled = annotate(program, AnnotatorConfig.for_compile(config)).module()
+                labeled = annotate(program, AnnotatorConfig.for_compile(config)).module()
                 quantized = quantize_pt2e(
-                    labelled,
+                    labeled,
                     images[0],
                     calibration_inputs=images,
                     config=AxeleraQuantizerConfig(**integrations.quantizer_settings(spec)),
