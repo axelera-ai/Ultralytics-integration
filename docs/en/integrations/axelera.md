@@ -15,11 +15,11 @@ Axelera AI is a different company from [AXERA](axera.md), whose AX650 and AX8860
 | Property          | Details                                                                                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format` argument | `axelera`                                                                                                                                            |
-| Output            | `yolo26n_axelera_model/`, a directory with `yolo26n.axm`, `compiler_config_final.toml`, and [`metadata.yaml`](#output-format)                        |
+| Output            | `yolo26n_axelera_model/`, a directory with `yolo26n.axm` and [`metadata.yaml`](#output-format)                                                       |
 | Runs on           | Axelera [Metis](#metis-hardware) AIPUs by default, or Europa AIPUs with `name="europa"`, see [Choose Your Chip](#choose-your-chip)                   |
 | Runtime           | Voyager SDK 1.10.0 on the device: the `axelera-rt` Python package and the [`axelera-driver-dkms`](#driver-installation) kernel driver 1.8.0 or newer |
-| Precision         | INT8 only, calibrated on images from `data`. YOLO26n is 20.5 MB                                                                                      |
-| Export host       | Linux x86-64 with Python 3.10 to 3.14 and PyTorch 2.8 to 2.15. Not macOS or Windows. The export needs no GPU and no Axelera device                   |
+| Precision         | INT8 only, calibrated on images from `data`. YOLO26n is 18.0 MB                                                                                      |
+| Export host       | Linux x86-64 with Python 3.10 to 3.14 and PyTorch 2.10 to 2.15. Not macOS or Windows. The export needs no GPU and no Axelera device                  |
 
 !!! tip "Export in the cloud"
 
@@ -42,19 +42,19 @@ Install the Ultralytics package and the Voyager SDK compiler in a virtual enviro
 
 ```bash
 python3 -m venv axelera-env && source axelera-env/bin/activate
-pip install ultralytics axelera-devkit==1.10.0 --extra-index-url https://software.axelera.ai/artifactory/api/pypi/axelera-pypi/simple
+pip install ultralytics "axelera-devkit[hf-transformers]==1.10.0" axelera-rt==1.10.0 --extra-index-url https://software.axelera.ai/artifactory/api/pypi/axelera-pypi/simple
 ```
 
-The `pip` command installs Ultralytics from PyPI and `axelera-devkit` with its compiler packages from the package index of Axelera, and with them `onnx`, `onnxruntime`, and `onnxslim`. The compiler supports PyTorch up to 2.15, so pip installed PyTorch 2.15.0, or 2.14.1 on Python 3.10, which has no PyTorch 2.15 wheel; the export itself then installs nothing. The Voyager SDK packages are governed by the [Axelera AI End User License Agreement](https://www.axelera.ai/eula).
+The `pip` command installs Ultralytics from PyPI, and from the package index of Axelera the compiler, `axelera-devkit` with its `hf-transformers` extra, and the runtime, `axelera-rt`, which the export uses on the CPU. The compiler supports PyTorch 2.10 to 2.15, so pip selects PyTorch 2.15.0, or 2.14.1 on Python 3.10, which has no PyTorch 2.15 wheel; the export itself then installs nothing. The Voyager SDK packages are governed by the [Axelera AI End User License Agreement](https://www.axelera.ai/eula).
 
-After a plain `pip install ultralytics`, the first export installs `axelera-devkit` itself, see [Limitations and Troubleshooting](#limitations-and-troubleshooting) for what happens when that replaces PyTorch. The export has these requirements:
+After a plain `pip install ultralytics`, the first export installs `axelera-devkit` and `axelera-rt` itself, see [Limitations and Troubleshooting](#limitations-and-troubleshooting) for what happens when that replaces PyTorch. The export has these requirements:
 
 | Requirement      | Version                                                                                                                                                                                                                                               |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Python           | 3.10 to 3.14. Exports ran with every version from 3.10 to 3.14. On Python 3.9, pip could not install `axelera-devkit` 1.10.0 and its compiler packages                                                                                                |
+| Python           | 3.10 to 3.14, the versions that the Voyager SDK packages support                                                                                                                                                                                      |
 | Operating system | Linux. Exports for this page ran on x86-64 Ubuntu 24.04; the check in Ultralytics also lets ARM64 Linux outside Docker through, which was not run. The driver repository in [Driver Installation](#driver-installation) covers Ubuntu 22.04 and 24.04 |
-| PyTorch          | 2.8 or newer for the Axelera export of Ultralytics, and 2.15 or older for the compiler                                                                                                                                                                |
-| `axelera-devkit` | 1.10.0, the version Ultralytics pins                                                                                                                                                                                                                  |
+| PyTorch          | 2.10 to 2.15, the versions that the compiler supports                                                                                                                                                                                                 |
+| Voyager SDK      | `axelera-devkit` 1.10.0 with the `hf-transformers` extra, and `axelera-rt` 1.10.0, the version Ultralytics pins                                                                                                                                       |
 | System library   | `libgl1` for OpenCV on a headless machine: `sudo apt install libgl1`                                                                                                                                                                                  |
 
 To build the Python 3.13 environment that the Ultralytics CI uses for its Axelera export, run the environment builder from the root of a repository checkout. It requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and an installed Ultralytics checkout:
@@ -86,7 +86,7 @@ For other installation methods, see the [installation guide](../quickstart.md). 
         yolo export model=yolo26n.pt format=axelera # creates 'yolo26n_axelera_model/', add name=europa for Europa
         ```
 
-Without `data`, the export calibrates on the default dataset of the task, `coco128.yaml` for detection, which it downloads on first use, see [Calibration](#calibration). On a shared Intel Xeon Gold 6548Y+ server with the compiler installed, a YOLO26n export took 195 to 238 s from start to finish, and a YOLO26x export took 1232 s while other exports ran on the same server.
+Without `data`, the export calibrates on the default dataset of the task, `coco128.yaml` for detection, which it downloads on first use, see [Calibration](#calibration). On a shared Intel Xeon Gold 6548Y+ server with the compiler installed, a YOLO26n export took 324 s from start to finish and a YOLO26x export with 8 calibration images 568 s, each while another export ran on the same server.
 
 Copy the `yolo26n_axelera_model/` directory to the machine with the Axelera device. Predict and Validate run only there, with the [driver and runtime](#deploy) installed:
 
@@ -134,9 +134,11 @@ Copy the `yolo26n_axelera_model/` directory to the machine with the Axelera devi
 
 ## Supported Tasks
 
-Axelera export supports all seven Ultralytics tasks: [detection](../tasks/detect.md), [segmentation](../tasks/segment.md), [semantic segmentation](../tasks/semantic.md), [depth estimation](../tasks/depth.md), [classification](../tasks/classify.md), [pose estimation](../tasks/pose.md), and [OBB](../tasks/obb.md). Semantic segmentation and depth estimation are available only with [YOLO26](../models/yolo26.md), the only family that ships those heads. The YOLO26n checkpoint of every task, and the [YOLO11n](../models/yolo11.md) and [YOLOv8n](../models/yolov8.md) detection models, were exported and validated on a Metis device with SDK 1.10.0. The YOLO26n model of each task was also exported with `name="europa"` and validated on a Europa PCIe card with card firmware 1.10.0-rc5 and driver 1.8.14, where it gave the same metric as on a Metis PCIe card on the same images. Open-vocabulary models, [YOLOE](../models/yoloe.md) and [YOLO-World](../models/yolo-world.md), do not export to Axelera.
+Axelera export supports all seven Ultralytics tasks: [detection](../tasks/detect.md), [segmentation](../tasks/segment.md), [semantic segmentation](../tasks/semantic.md), [depth estimation](../tasks/depth.md), [classification](../tasks/classify.md), [pose estimation](../tasks/pose.md), and [OBB](../tasks/obb.md). Semantic segmentation and depth estimation are available only with [YOLO26](../models/yolo26.md), the only family that ships those heads. The YOLO26n checkpoint of every task was exported and validated on a Metis device. The YOLO26n detection model was also validated on a Europa PCIe card, where it gave the same metric as on Metis on the same images. [YOLOE](../models/yoloe.md) models export after `model.set_classes([...])` has set their classes. Prompt-free YOLOE models and [YOLO-World](../models/yolo-world.md) do not export to Axelera.
 
 YOLO26 detection, instance segmentation, pose and OBB models export their [NMS-free](../guides/end2end-detection.md) one-to-one head by default, and the Axelera runtime decodes it on the host. Every value of `nms` exports this head, see [Output Format](#output-format).
+
+A model whose head has no built-in fast decode runs its decode on the host CPU. To save a few milliseconds per frame, load the exported model with the Voyager SDK and give it your own decode kernel. See [Write your own kernel](https://docs.axelera.ai/sdk/reference/pipeline-builder/postamble/#write-your-own-kernel) in the Voyager SDK documentation.
 
 ## Export Arguments
 
@@ -159,14 +161,14 @@ The Voyager SDK compiler quantizes every model to INT8. There is no FP32 or FP16
 
 | `quantize`   | Result                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------- |
-| unset or `8` | INT8 `.axm` file. YOLO26n is 20.5 MB.                                                          |
+| unset or `8` | INT8 `.axm` file. YOLO26n is 18.0 MB.                                                          |
 | `16`         | Fails with `quantize=16 (FP16) is not supported; format='axelera' supports quantize=8 (INT8).` |
 | `32`         | Fails with `quantize=32 (FP32) is not supported; format='axelera' supports quantize=8 (INT8).` |
 | `'w8a16'`    | Fails with `quantize='w8a16' is not supported; format='axelera' supports quantize=8 (INT8).`   |
 
 ### Calibration
 
-The compiler calibrates the activation ranges on the images of the `val` split of `data`, or of the split you set with `split`, which Ultralytics passes to it one image at a time. Without `data`, each task uses its own default dataset:
+The compiler calibrates the activation ranges on the images of the `val` split of `data`, or of the split you set with `split`, which it holds in memory, about 5 MB for each 640x640 image. Without `data`, each task uses its own default dataset:
 
 | Task     | Default `data`     | Images in the calibration split |
 | -------- | ------------------ | ------------------------------- |
@@ -200,25 +202,20 @@ Below 100 images the export warns `>100 images required for Axelera calibration,
         yolo export model=yolo26n.pt format=axelera data=coco.yaml fraction=0.1 # creates 'yolo26n_axelera_model/'
         ```
 
-- **How many images**: use 100 to 400 calibration images. The compiler read every image it was given in the exports for this page: all 128 of `coco128.yaml`, and 500 with `data="coco.yaml"` and `fraction=0.1`.
+- **How many images**: use 100 to 400 calibration images. The compiler reads every image it is given: all 128 of `coco128.yaml`, and 500 with `data="coco.yaml"` and `fraction=0.1`.
 - **`fraction`**: `fraction=0.5` with `coco128.yaml` calibrated on 64 images and triggered the warning above, and `fraction=100` on 100 images.
 - **Accuracy**: validate the exported model on your device and your own data before you deploy it.
-
-!!! tip "Calibrate depth models on images from your own scenes"
-
-    Quantization ranges come from the calibration images, and the default for depth, `depth8.yaml`, holds four indoor frames. On the 654-image [NYU Depth V2](../datasets/depth/nyu-depth-v2.md) val split, YOLO26n depth calibrated on that default scores δ<sub>1</sub> 0.741 on Metis against 0.783 for the PyTorch model, while 100 NYU training frames give 0.781. Pass `data=` with a dataset YAML whose `val` split holds at least 100 images from the scenes the model will see; calibration reads the `val` split.
 
 ## Output Format
 
 The export writes one directory:
 
-| File                         | Contents                                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `yolo26n.axm`                | The compiled INT8 model that the Axelera runtime loads                                                                   |
-| `compiler_config_final.toml` | The configuration the compiler used for the build                                                                        |
-| `metadata.yaml`              | Class names, task, image size, batch size, stride, and export arguments, which Ultralytics reads when it loads the model |
+| File            | Contents                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `yolo26n.axm`   | The compiled INT8 model that the Axelera runtime loads                                                                   |
+| `metadata.yaml` | Class names, task, image size, batch size, stride, and export arguments, which Ultralytics reads when it loads the model |
 
-The compiler also leaves an empty `.pkl_memoize_py3` directory in the working directory. The `axmodeltool` command of `axelera-rt` reports the input of the YOLO26n `.axm` file as one quantized tensor of shape `1,640,640,3`, channels last, with scale 0.003922 and zero point -128, and its outputs as the six feature maps of the detection head, `1,80,80,4` to `1,20,20,4` for the boxes and `1,80,80,80` to `1,20,20,80` for the class scores. The Axelera runtime quantizes the input and decodes these outputs on the host.
+The compiler also leaves an empty `.pkl_memoize_py3` directory in the working directory. The `axmodeltool` command of `axelera-rt` prints the tensors of the `.axm` file, which are INT8 and in the memory layout of the chip: one input and, for YOLO26n, six outputs, the boxes and the class scores at three strides. The Axelera runtime quantizes the input and decodes these outputs on the host.
 
 The export hands the same head to the compiler for every value of `nms`. The shapes below are the outputs of the PyTorch model that the export logs, for the official YOLO26n checkpoints at their default export size, with the Cityscapes checkpoint `yolo26n-sem.pt` for semantic segmentation:
 
@@ -232,9 +229,9 @@ The export hands the same head to the compiler for every value of `nms`. The sha
 | Pose     | `640`           | `(1, 1000, 57)`                         |
 | OBB      | `1024`          | `(1, 1000, 7)`                          |
 
-The 1000 rows are the default `max_det` of the export. On the device the Axelera runtime returns at most 300 of them, see [Limitations and Troubleshooting](#limitations-and-troubleshooting).
+The 1000 rows are the default `max_det` of the export.
 
-- **`nms`**: YOLO26 detection, instance segmentation, pose and OBB models keep their NMS-free head with every value of `nms`, with up to `max_det` (default 1000) rows per image, of which the runtime returns at most 300 (see [Limitations and Troubleshooting](#limitations-and-troubleshooting)), and `metadata.yaml` records `end2end: true`. `nms=True` also logs `format=axelera does not support embedded NMS; using nms=None.`
+- **`nms`**: YOLO26 detection, instance segmentation, pose and OBB models keep their NMS-free head with every value of `nms`, with up to `max_det` (default 1000) rows per image, and `metadata.yaml` records `end2end: true`. `nms=True` also logs `format=axelera does not support embedded NMS; using nms=None.`
 - **Models without an NMS-free head**: YOLO11 and YOLOv8 models export the one-to-many head with every value of `nms`, `(1, 84, 8400)` for YOLO11n and YOLOv8n detection. With `nms=False` the export warns `This model has no one-to-one head; using one-to-many outputs.`
 - **Segmentation**: the second output holds the mask prototypes.
 
@@ -375,27 +372,16 @@ Those paths skip the PyTorch pre- and post-processing that `predict` runs on the
 ## Limitations and Troubleshooting
 
 - **Export host**: on macOS the export stops with `export is only supported on Linux and is not supported on ARM64 Docker.` before it installs anything, and the same check stops it on Windows and in a Docker container on ARM64 Linux, where it was not run for this page. Export on a Linux computer or with [Ultralytics Platform](../platform/train/models.md#export-model).
-- **First export after a plain install**: with only `pip install ultralytics`, which installed PyTorch 2.16.0, the first export installs `axelera-devkit`, which replaces it with PyTorch 2.15.0, logs `Restart runtime or rerun command for updates to take effect`, and fails with `Could not find a qtoolsv2 C++ extension compatible with torch 2.16.0.` Run the export again, or install the compiler first as in the [Quickstart](#quickstart).
-- **Automatic installation turned off**: with `YOLO_AUTOINSTALL=false` and no compiler installed, the export logs `Ultralytics requirement ['axelera-devkit==1.10.0'] not found, AutoUpdate disabled by YOLO_AUTOINSTALL=False` and fails with `Axelera export requires axelera-devkit==1.10.0.` After the install command of the [Quickstart](#quickstart), the export runs with `YOLO_AUTOINSTALL=false`.
+- **First export after a plain install**: with only `pip install ultralytics`, which installed PyTorch 2.16.0, the first export installs the compiler, which replaces it with PyTorch 2.15.0, and logs `Restart runtime or rerun command for updates to take effect`. Run the export again, or install the compiler first as in the [Quickstart](#quickstart).
+- **Automatic installation turned off**: with `YOLO_AUTOINSTALL=false` and no compiler installed, the export logs `Ultralytics requirements ['axelera-devkit[hf-transformers]==1.10.0', 'axelera-rt==1.10.0'] not found, AutoUpdate disabled by YOLO_AUTOINSTALL=False` and fails with `Axelera export requires axelera-devkit and axelera-rt 1.10.0.` After the install command of the [Quickstart](#quickstart), the export runs with `YOLO_AUTOINSTALL=false`.
 - **Image size below 64**: `imgsz=32` fails with `Axelera export requires imgsz>=64, but got imgsz=[32, 32].`
-- **Large models at their default image size**: some extra-large models do not compile at the default `imgsz` of their checkpoint. Such an export runs for 10 minutes or more and then fails with `Axelera: export failure 663.1s: Lowering failed.` Export them at a smaller size, for example `yolo export model=yolov8x-obb.pt format=axelera imgsz=768`. With SDK 1.10.0, these sizes compiled for Metis, and every larger size tried failed; Europa exports were not tried at these sizes:
-
-    | Checkpoint           | Default `imgsz` | `imgsz` that compiled | Larger `imgsz` that failed           |
-    | -------------------- | --------------- | --------------------- | ------------------------------------ |
-    | `yolo11x-obb.pt`     | `1024`          | `640`                 | `768`, `896`, `960`, `1024`          |
-    | `yolo26x-obb.pt`     | `1024`          | `896`                 | `960`, `1024`                        |
-    | `yolov8x-obb.pt`     | `1024`          | `768`                 | `896`, `960`, `1024`                 |
-    | `yolov8x-pose-p6.pt` | `1280`          | `640`                 | `768`, `896`, `1024`, `1152`, `1280` |
-    | `yolo11x-seg.pt`     | `640`           | `576`                 | `640`                                |
-
 - **`batch`, `dynamic`, `opset`, and `simplify`**: `batch` other than `1`, `dynamic=True`, any `opset`, and `simplify=False` fail with `argument 'batch' is not supported for format='axelera'`, and the same message for `dynamic`, `opset`, and `simplify`; `simplify=True` is the default and passes. The model has a fixed input size; export again to change it. To run several images at once, see [Maximum Performance](#maximum-performance).
-- **Operator warnings**: for the YOLO26n and YOLO11n models the compiler lists `Reshape`, `Transpose`, `MatMul`, and `Softmax` nodes of the attention blocks and logs `The operator compatibility warnings above suggest this model may not be supported by the Axelera Compiler.` These exports completed.
+- **Compiler warnings**: the compiler logs lines such as `Failed to apply tiling path due to tiling error` and `push/pop balance not checked`. Exports that log them complete.
 - **Small calibration sets**: the default datasets of the semantic segmentation, depth, and pose tasks hold 4 images, so their exports log the calibration warning. See [Calibration](#calibration).
 - **Output directory**: every export of one checkpoint writes the same `yolo26n_axelera_model/` directory, whatever its `imgsz`, `data`, `nms`, or `name`, and replaces it. Rename the directory before you export a second variant, and keep `_axelera_model` in its name: a copy named `yolo26n_metis` failed with `is not a supported model format`.
 - **Missing model file**: a directory without an `.axm` file fails with `No .axm file found in: empty_axelera_model`.
 - **Inference without an Axelera device**: on the x86-64 export host, the first `predict` with the exported model failed with `Axelera inference requires axelera-rt==1.10.0.` when `axelera-rt` was missing and automatic installation was off, and with `this host has no dmabuf heap; pass input_dmabuf=False, output_dmabuf=False to AxRuntimeModel if you want host-allocated buffers` once it was installed. Validate the PyTorch checkpoint on the export host instead; this does not check the INT8 computation of the `.axm` file.
 - **Model on the wrong chip**: a Metis model on a Europa device loads and then fails on the first image with `EXECUTION_ERROR`, and a Europa model on a Metis device fails to load with `L2 arena: out of memory for permanent allocation`. Export the model again with the `name` of the device, see [Choose Your Chip](#choose-your-chip).
-- **Detections per image**: the Axelera runtime decodes the NMS-free head of YOLO26 models itself and returns at most 300 detections per image, whatever `max_det` is set to. SDK 1.9.0 has the same limit. Scenes with more objects, such as dense aerial images, lose the detections past 300.
 - **M.2 power limitations**: large or extra-large models may encounter runtime errors on M.2 accelerators due to power supply constraints.
 
 For other errors, see the [Common Issues guide](../guides/yolo-common-issues.md).
@@ -414,17 +400,17 @@ _Benchmarks based on Axelera AI data. Actual FPS depends on model size, batching
 
 These are host throughput figures, measured by the [model zoo](https://docs.axelera.ai/sdk/reference/models/model-zoo) with the Voyager SDK's streaming pipeline over a 720p video file. A single `predict` call reports per-image latency instead, which is a different quantity.
 
-The table below lists the sizes of current exports of the YOLO26 detection models, as the `.axm` file in MB (10^6 bytes) at `imgsz=640`. The export log prints the size of the whole directory in MiB, as `(19.6 MB)` for YOLO26n:
+The table below lists the sizes of current exports of the YOLO26 detection models, as the `.axm` file in MB (10^6 bytes) at `imgsz=640`. The export log prints the size of the whole directory in MiB, as `(17.1 MB)` for YOLO26n:
 
 | Model   | PyTorch | Axelera |
 | ------- | ------- | ------- |
-| YOLO26n | 5.5     | 20.5    |
-| YOLO26s | 20.4    | 26.2    |
-| YOLO26m | 44.3    | 40.2    |
-| YOLO26l | 53.2    | 58.8    |
-| YOLO26x | 118.7   | 81.3    |
+| YOLO26n | 5.5     | 18.0    |
+| YOLO26s | 20.4    | 25.9    |
+| YOLO26m | 44.3    | 41.4    |
+| YOLO26l | 53.2    | 56.8    |
+| YOLO26x | 118.7   | 76.6    |
 
-Exported with `ultralytics` 8.4.216 and `axelera-devkit` 1.10.0 on an x86-64 Linux server; YOLO26n exported with `ultralytics` 8.4.253 gives the same size. The [YOLO26 model page](../models/yolo26.md) lists the accuracy of the PyTorch checkpoints on the full COCO validation set.
+Exported on an x86-64 Linux server. The [YOLO26 model page](../models/yolo26.md) lists the accuracy of the PyTorch checkpoints on the full COCO validation set.
 
 ## About Axelera AI
 

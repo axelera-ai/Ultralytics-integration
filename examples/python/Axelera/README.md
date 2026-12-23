@@ -80,7 +80,7 @@ kernel driver `axelera-driver-dkms` 1.8.0 or newer on the device host (see
 
 Export and compile your trained model directly to Axelera format using the
 Ultralytics CLI. The export runs on Linux x86-64 with Python 3.10 to 3.14 and PyTorch
-2.8 to 2.15, installs the `axelera-devkit==1.10.0` compiler if it is missing, and builds an INT8 model
+2.10 to 2.15, installs the compiler, `axelera-devkit` 1.10.0, if it is missing, and builds an INT8 model
 calibrated on the images in `data`:
 
 ```bash
