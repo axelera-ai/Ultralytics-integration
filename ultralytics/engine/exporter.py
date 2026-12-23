@@ -160,6 +160,7 @@ from ultralytics.utils.torch_utils import (
     TORCH_2_3,
     TORCH_2_8,
     TORCH_2_9,
+    TORCH_2_10,
     is_qat,
     select_device,
 )
@@ -436,19 +437,13 @@ EXPORT_ENVS = {
     "isolated-axelera": {
         "python": "3.13",
         "extras": ["export-base"],
-        # Axelera export requires 2.8.0 <= torch < 2.16.0.
-        "torch": ">=2.8,<2.16",
-        "requirements": [
-            f"axelera-devkit=={AXELERA_SDK}",
-            f"axelera-rt=={AXELERA_SDK}",
-            "onnx>=1.12.0,<2.0.0",
-            "onnxslim>=0.1.71",
-        ],
+        # Axelera export requires 2.10.0 <= torch < 2.16.0.
+        "torch": ">=2.10,<2.16",
+        "requirements": [f"axelera-devkit[hf-transformers]=={AXELERA_SDK}", f"axelera-rt=={AXELERA_SDK}"],
         "indexes": [
             ("--extra-index-url", "https://software.axelera.ai/artifactory/api/pypi/axelera-pypi/simple"),
         ],
-        # Use the Python protobuf runtime for Axelera compiler compatibility.
-        "env": {"PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION": "python"},
+        "env": {},
         "smoke": ["yolo export format=axelera model=yolo26n.pt imgsz=64 data=coco8.yaml"],
     },
     "isolated-deepx": {
@@ -1670,7 +1665,7 @@ class Exporter:
         assert LINUX and not (ARM64 and IS_DOCKER), (
             "export is only supported on Linux and is not supported on ARM64 Docker."
         )
-        assert TORCH_2_8, "export requires torch>=2.8.0."
+        assert TORCH_2_10, "export requires torch>=2.10.0."
 
         from ultralytics.utils.export.axelera import torch2axelera
 
