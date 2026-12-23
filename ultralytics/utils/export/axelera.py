@@ -107,6 +107,8 @@ def torch2axelera(
                 shutil.move(axm, output_dir / f"{model_name}.axm")
 
             if metadata is not None:
+                if decode := zoo.tail(spec):  # a runtime kernel that decodes this head faster than the exported graph
+                    metadata = {**metadata, "decode": decode.as_spec()}
                 YAML.save(output_dir / "metadata.yaml", metadata)
 
             return str(output_dir)

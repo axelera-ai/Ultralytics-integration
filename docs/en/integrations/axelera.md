@@ -210,10 +210,10 @@ Below 100 images the export warns `>100 images required for Axelera calibration,
 
 The export writes one directory:
 
-| File            | Contents                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `yolo26n.axm`   | The compiled INT8 model that the Axelera runtime loads                                                                   |
-| `metadata.yaml` | Class names, task, image size, batch size, stride, and export arguments, which Ultralytics reads when it loads the model |
+| File            | Contents                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yolo26n.axm`   | The compiled INT8 model that the Axelera runtime loads                                                                                                                        |
+| `metadata.yaml` | Class names, task, image size, batch size, stride, export arguments, and, for a head that has one, the fast decode, `decode`, which Ultralytics reads when it loads the model |
 
 The compiler also leaves an empty `.pkl_memoize_py3` directory in the working directory. The `axmodeltool` command of `axelera-rt` prints the tensors of the `.axm` file, which are INT8 and in the memory layout of the chip: one input and, for YOLO26n, six outputs, the boxes and the class scores at three strides. The Axelera runtime quantizes the input and decodes these outputs on the host.
 
@@ -235,7 +235,7 @@ The 1000 rows are the default `max_det` of the export.
 - **Models without an NMS-free head**: YOLO11 and YOLOv8 models export the one-to-many head with every value of `nms`, `(1, 84, 8400)` for YOLO11n and YOLOv8n detection. With `nms=False` the export warns `This model has no one-to-one head; using one-to-many outputs.`
 - **Segmentation**: the second output holds the mask prototypes.
 
-`YOLO("yolo26n_axelera_model")` reads the layout from `metadata.yaml`. Its keys include `names`, `task`, `imgsz`, `stride`, `batch`, `end2end`, `args`, and, for pose models, `kpt_shape`.
+`YOLO("yolo26n_axelera_model")` reads the layout from `metadata.yaml`. Its keys include `names`, `task`, `imgsz`, `stride`, `batch`, `end2end`, `args`, `decode`, and, for pose models, `kpt_shape`.
 
 ## Deploy
 
